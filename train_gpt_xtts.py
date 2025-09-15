@@ -14,12 +14,20 @@ from transformers import HfArgumentParser
 
 import argparse
 
+
+import logging
+
+logging.basicConfig(
+    level=logging.DEBUG,  
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+
 def create_xtts_trainer_parser():
     parser = argparse.ArgumentParser(description="Arguments for XTTS Trainer")
 
     parser.add_argument("--output_path", type=str, required=True,
                         help="Path to pretrained + checkpoint model")
-    parser.add_argument("--metadatas", nargs='+', type=str, required=True,
+    parser.add_argument("--metadatas", nargs='+', type=str, required=False,
                         help="train_csv_path,eval_csv_path,language")
     parser.add_argument("--num_epochs", type=int, default=1,
                         help="Number of epochs")
@@ -48,6 +56,7 @@ def train_gpt(metadatas, num_epochs, batch_size, grad_acumm, output_path, max_au
     PROJECT_NAME = "XTTS_trainer"
     DASHBOARD_LOGGER = "tensorboard"
     LOGGER_URI = None
+    CURRENT_PATH = os.path.dirname(os.path.abspath(__file__))
 
     # Set here the path that the checkpoints will be saved. Default: ./run/training/
     # OUT_PATH = os.path.join(output_path, "run", "training")
@@ -58,24 +67,56 @@ def train_gpt(metadatas, num_epochs, batch_size, grad_acumm, output_path, max_au
     START_WITH_EVAL = False  # if True it will star with evaluation
     BATCH_SIZE = batch_size  # set here the batch size
     GRAD_ACUMM_STEPS = grad_acumm  # set here the grad accumulation steps
-
+    
+    MANA_DOWNLOAD_PATH =os.path.join(CURRENT_PATH, "data", "mana_tts")
+    mana_config = BaseDatasetConfig(
+        formatter="mana",
+        dataset_name="mana_tts",
+        meta_file_train="metadata_part001.csv",
+        path=MANA_DOWNLOAD_PATH,
+        language="fa"
+    )
+    
+    ROKH_DOWNLOAD_PATH =os.path.join(CURRENT_PATH, "data", "rokh","pertts_data","pertts-speech-database-rokh-ljspeech")
+    
+    rokh_config = BaseDatasetConfig(
+        formatter="rokh",
+        dataset_name="rokh",
+        meta_file_train="metadata.csv",
+        path=ROKH_DOWNLOAD_PATH,
+        language="fa"
+    )
+    
+    CV_DOWNLOAD_PATH =os.path.join(CURRENT_PATH, "fa")
+    
+    cv_config = BaseDatasetConfig(
+        formatter="common_voice",
+        dataset_name="persian_cv",
+        meta_file_train="validated.tsv",
+        path=CV_DOWNLOAD_PATH,
+        language="fa",
+    )
+    
 
     # Define here the dataset that you want to use for the fine-tuning on.
-    DATASETS_CONFIG_LIST = []
-    for metadata in metadatas:
-        train_csv, eval_csv, language = metadata.split(",")
-        print(train_csv, eval_csv, language)
+    DATASETS_CONFIG_LIST = [mana_config
+                            ,rokh_config,cv_config
+                            ]
+    # for metadata in metadatas:
+    #     train_csv, eval_csv, language = metadata.split(",")
+    #     print(train_csv, eval_csv, language)
 
-        config_dataset = BaseDatasetConfig(
-            formatter="coqui",
-            dataset_name="ft_dataset",
-            path=os.path.dirname(train_csv),
-            meta_file_train=os.path.basename(train_csv),
-            meta_file_val=os.path.basename(eval_csv),
-            language=language,
-        )
+    #     config_dataset = BaseDatasetConfig(
+    #         formatter="coqui",
+    #         dataset_name="ft_dataset",
+    #         path=os.path.dirname(train_csv),
+    #         meta_file_train=os.path.basename(train_csv),
+    #         meta_file_val=os.path.basename(eval_csv),
+    #         language=language,
+    #     )
 
-        DATASETS_CONFIG_LIST.append(config_dataset)
+    #     DATASETS_CONFIG_LIST.append(config_dataset)
+    
 
     # Define the path where XTTS v2.0.1 files will be downloaded
     CHECKPOINTS_OUT_PATH = os.path.join(OUT_PATH, "XTTS_v2.0_original_model_files/")
@@ -175,7 +216,70 @@ def train_gpt(metadatas, num_epochs, batch_size, grad_acumm, output_path, max_au
     config.lr = lr
     config.lr_scheduler = "MultiStepLR"
     config.lr_scheduler_params = {"milestones": [50000 * 18, 150000 * 18, 300000 * 18], "gamma": 0.5, "last_epoch": -1}
-    config.test_sentences = []
+    
+
+    config.test_sentences = [
+    {
+        "text": "سلام خوبی؟",
+        "language": "fa",
+        "speaker_wav": "wav1.wav"
+    },
+    {
+        "text": "مردمان ایران زمین",
+        "language": "fa",
+        "speaker_wav": "wav2.wav"
+    },
+    {
+        "text": "علی کتاب نو را باز کرد.",
+        "language": "fa",
+        "speaker_wav": "wav3.wav"
+    },
+    {
+        "text": "خورشید صبحگاهی آرام طلوع نمود.",
+        "language": "fa",
+        "speaker_wav": "wav4.wav"
+    },
+    {
+        "text": "درختان سبز کنار رودخانه زیبا بودند.",
+        "language": "fa",
+        "speaker_wav": "wav1.wav"
+    },
+    {
+        "text": "کودک کوچک با صدای بلند خندید.",
+        "language": "fa",
+        "speaker_wav": "wav2.wav"
+    },
+    {
+        "text": "یوسف قفس پرنده‌ها را تمیز کرد.",
+        "language": "fa",
+        "speaker_wav": "wav3.wav"
+    },
+    {
+        "text": "زنبور روی گل زرد نشست.",
+        "language": "fa",
+        "speaker_wav": "wav4.wav"
+    },
+    {
+        "text": "قطار سریع از ایستگاه گذشت.",
+        "language": "fa",
+        "speaker_wav": "wav1.wav"
+    },
+    {
+        "text": "ماشین قرمز در خیابان پیچید.",
+        "language": "fa",
+        "speaker_wav": "wav2.wav"
+    },
+    {
+        "text": "مرغابی‌ها داخل برکه شنا می‌کنند.",
+        "language": "fa",
+        "speaker_wav": "wav3.wav"
+    },
+    {
+        "text": "پزشک ماهر بیمار پیر را درمان نمود.",
+        "language": "fa",
+        "speaker_wav": "wav4.wav"
+    }
+    ]
 
     # init the model from config
     model = GPTTrainer.init_from_config(config)
@@ -191,7 +295,7 @@ def train_gpt(metadatas, num_epochs, batch_size, grad_acumm, output_path, max_au
     # init the trainer and 🚀
     trainer = Trainer(
         TrainerArgs(
-            restore_path=None,  # xtts checkpoint is restored via xtts_checkpoint key so no need of restore it using Trainer restore_path parameter
+            restore_path='checkpoints/GPT_XTTS_FT-September-08-2025_07+02PM-8e59ec3/best_model_1153600.pth',  # xtts checkpoint is restored via xtts_checkpoint key so no need of restore it using Trainer restore_path parameter
             skip_train_epoch=False,
             start_with_eval=START_WITH_EVAL,
             grad_accum_steps=GRAD_ACUMM_STEPS

@@ -295,6 +295,7 @@ class GPTTrainer(BaseTTS):
         del batch["wav"]
         del batch["conditioning"]
         return batch
+    
 
     def train_step(self, batch, criterion):
         loss_dict = {}

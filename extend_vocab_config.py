@@ -48,16 +48,37 @@ def extend_tokenizer(args):
     old_tokenizer_path = os.path.join(root, "old_tokenizer/")
     os.makedirs(old_tokenizer_path, exist_ok=True)
     existing_tokenizer.model.save(old_tokenizer_path)
-
+    type_datasets=args.type_datasets.split(',')
+    metadata_paths=args.metadata_paths.split(',')
     # train new tokenizer
-    traindf = pd.read_csv(args.metadata_path, sep="|")
-    texts = traindf.text.to_list()
-
+    whole_texts=[]
+    for index,metadata_path in enumerate(metadata_paths): 
+        if type_datasets[index]=="mana":
+            traindf = pd.read_csv(metadata_path, sep=",")
+        elif type_datasets[index]=="rokh":
+            traindf = pd.read_csv(metadata_path,  header=None,sep="|",names=["col0", "text"])
+        elif type_datasets[index]=="cv":
+            with open(metadata_path, encoding="utf-8") as ttf:
+                texts=[]
+                for line in ttf:
+                    cols = line.split("\t")
+                    text=cols[3]
+                    texts.append(text)
+                print(text)
+                traindf = pd.DataFrame({"text": texts})
+                
+                
+        else:
+            traindf = pd.read_csv(metadata_path, sep="|")
+        texts = traindf.text.to_list()
+        texts = [str(x) for x in traindf.text if isinstance(x, str) and x.strip() != ""]
+        whole_texts.extend(texts)
+    print(f"wholesize text {len(whole_texts)}")    
     new_tokenizer = Tokenizer(BPE())
     new_tokenizer.pre_tokenizer = Whitespace()
 
     trainer = BpeTrainer(special_tokens=[f"[{args.language}]"], vocab_size=args.extended_vocab_size)
-    new_tokenizer.train_from_iterator(iter(texts), trainer=trainer)
+    new_tokenizer.train_from_iterator(iter(whole_texts), trainer=trainer)
     new_tokenizer.add_special_tokens([f"[{args.language}]"])
 
     new_tokenizer_path = os.path.join(root, "new_tokenizer/")
@@ -91,9 +112,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
     parser.add_argument("--output_path", type=str, required=True, help="")
-    parser.add_argument("--metadata_path", type=str, required=True, help="")
+    parser.add_argument("--metadata_paths", type=str, required=True, help="")
     parser.add_argument("--language", type=str, required=True, help="")
     parser.add_argument("--extended_vocab_size", default=2000, type=int, required=True, help="")
+    parser.add_argument("--type_datasets", type=str, required=False, help="")
 
     args = parser.parse_args()
 

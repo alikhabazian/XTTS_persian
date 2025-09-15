@@ -654,3 +654,60 @@ def bel_tts_formatter(root_path, meta_file, **kwargs):  # pylint: disable=unused
             text = cols[1]
             items.append({"text": text, "audio_file": wav_file, "speaker_name": speaker_name, "root_path": root_path})
     return items
+
+def mana(root_path, meta_file, **kwargs):  # pylint: disable=unused-argument
+    # Read the CSV file
+    
+    trascription=os.path.join(root_path, meta_file)
+    df = pd.read_csv(trascription)
+
+    items = []
+    for i, row in df.iterrows():
+        text = str(row["text"]).strip()
+        wav_file = os.path.join(root_path,'wav_22050_clips' ,row["file_name"])
+
+        speaker_name = "ManaTTS_Speaker"
+
+        items.append({
+            "text": text,
+            "audio_file": wav_file,
+            "speaker_name": speaker_name,
+            "root_path": root_path,
+            "ref_file": "null" 
+        })
+    return items
+
+def rokh(root_path, meta_file, **kwargs):  # pylint: disable=unused-argument
+    """Normalizes the LJSpeech meta data file to TTS format
+    https://keithito.com/LJ-Speech-Dataset/"""
+    txt_file = os.path.join(root_path, meta_file)
+    items = []
+    speaker_name = "rokh"
+    with open(txt_file, encoding="utf-8") as ttf:
+        for line in ttf:
+            cols = line.split("|")
+            wav_file = os.path.join(root_path, "wav", cols[0] + ".wav")
+            text = cols[1]
+            items.append({"text": text, "audio_file": wav_file, "speaker_name": speaker_name, "root_path": root_path,"ref_file": "null" })
+    return items
+
+def common_voice(root_path, meta_file, ignored_speakers=None):
+    """Normalize the common voice meta data file to TTS format."""
+    txt_file = os.path.join(root_path, meta_file)
+    items = []
+    with open(txt_file, encoding="utf-8") as ttf:
+        for line in ttf:
+            if line.startswith("client_id"):
+                continue
+            cols = line.split("\t")
+            text = cols[3]
+            speaker_name = cols[0]
+            # ignore speakers
+            if isinstance(ignored_speakers, list):
+                if speaker_name in ignored_speakers:
+                    continue
+            wav_file = os.path.join(root_path, "wav_22050_clips", cols[1].replace(".mp3", ".wav"))
+            items.append(
+                {"text": text, "audio_file": wav_file, "speaker_name": "MCV_" + speaker_name, "root_path": root_path,"ref_file": "null" }
+            )
+    return items
